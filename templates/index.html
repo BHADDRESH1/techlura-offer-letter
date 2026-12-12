@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TECHLURA | Internship Offer Letter Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">TL</div>
+        <div>
+          <h1>TECHLURA <span class="brand-sub">Offer Letter Generator</span></h1>
+          <p class="brand-tagline">Innovation Elevated, Values Upheld &bull; Official 2-Page Master Template</p>
+        </div>
+      </div>
+      <div class="topbar-status">
+        <span class="status-pill {{ 'status-ok' if master_exists else 'status-err' }}">
+          <span class="dot"></span>
+          {{ 'Master Template Locked' if master_exists else 'Master Template Missing' }}
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Offer Form -->
+    <section class="panel form-panel" aria-label="Intern Details Form">
+      <div class="panel-header">
+        <div>
+          <h2>Intern Details</h2>
+          <p>Enter intern details below. All TECHLURA branding, logos, seal, signature, QR code &amp; Page 2 remain unchanged.</p>
+        </div>
+        <button type="button" id="fillSampleBtn" class="btn btn-ghost btn-sm" title="Populate example data">
+          Fill Sample
+        </button>
+      </div>
+
+      <form id="offerForm" novalidate>
+        <!-- Group 1: Offer Metadata -->
+        <div class="form-section">
+          <div class="section-title">Offer Metadata</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="offer_id">Offer Letter ID <span class="req">*</span></label>
+              <div class="input-with-action">
+                <input type="text" id="offer_id" name="offer_id" placeholder="TL-INT-2026-YUV-001" required />
+                <button type="button" id="suggestIdBtn" class="btn-inline" title="Generate ID from name & year">Auto ID</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="issue_date">Issue Date <span class="req">*</span></label>
+              <input type="date" id="issue_date" name="issue_date" value="{{ today_iso }}" required />
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 2: Intern & Academic Details -->
+        <div class="form-section">
+          <div class="section-title">Intern &amp; Academic Details</div>
+          <div class="grid-1">
+            <div class="field">
+              <label for="full_name">Intern Full Name <span class="req">*</span></label>
+              <input type="text" id="full_name" name="full_name" placeholder="e.g., S YUVARAJ" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="email">Email Address <span class="req">*</span></label>
+              <input type="email" id="email" name="email" placeholder="intern@example.com" required />
+            </div>
+            <div class="field">
+              <label for="phone">Phone Number <span class="req">*</span></label>
+              <input type="tel" id="phone" name="phone" placeholder="9182966520" required />
+            </div>
+          </div>
+          <div class="grid-1">
+            <div class="field">
+              <label for="college_name">College Name <span class="req">*</span></label>
+              <input type="text" id="college_name" name="college_name" placeholder="e.g., Panimalar Engineering College" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="degree">Degree <span class="req">*</span></label>
+              <input type="text" id="degree" name="degree" list="degreeOptions" placeholder="e.g., B.Tech" required />
+              <datalist id="degreeOptions">
+                <option value="B.Tech"></option>
+                <option value="B.E."></option>
+                <option value="B.Sc"></option>
+                <option value="BCA"></option>
+                <option value="MCA"></option>
+                <option value="M.Tech"></option>
+                <option value="M.Sc"></option>
+                <option value="MBA"></option>
+              </datalist>
+            </div>
+            <div class="field">
+              <label for="academic_year">Academic Year <span class="req">*</span></label>
+              <input type="text" id="academic_year" name="academic_year" list="yearOptions" placeholder="e.g., II Year" required />
+              <datalist id="yearOptions">
+                <option value="I Year"></option>
+                <option value="II Year"></option>
+                <option value="III Year"></option>
+                <option value="IV Year"></option>
+                <option value="Final Year"></option>
+                <option value="Graduate"></option>
+              </datalist>
+            </div>
+          </div>
+        </div>
+
+        <!-- Group 3: Internship Details -->
+        <div class="form-section">
+          <div class="section-title">Internship Details</div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="position">Internship Position / Domain <span class="req">*</span></label>
+              <input type="text" id="position" name="position" placeholder="e.g., Generative AI Intern" required />
+            </div>
+            <div class="field">
+              <label for="department">Department <span class="req">*</span></label>
+              <input type="text" id="department" name="department" placeholder="e.g., Generative Artificial Intelligence" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="mode">Internship Mode <span class="req">*</span></label>
+              <input type="text" id="mode" name="mode" list="modeOptions" value="Virtual (Online)" required />
+              <datalist id="modeOptions">
+                <option value="Virtual (Online)"></option>
+                <option value="Hybrid"></option>
+                <option value="On-Site"></option>
+              </datalist>
+            </div>
+            <div class="field">
+              <label for="duration">Internship Duration <span class="req">*</span></label>
+              <input type="text" id="duration" name="duration" list="durationOptions" placeholder="e.g., 1 Month" required />
+              <datalist id="durationOptions">
+                <option value="1 Month"></option>
+                <option value="2 Months"></option>
+                <option value="3 Months"></option>
+                <option value="6 Months"></option>
+                <option value="4 Weeks"></option>
+                <option value="8 Weeks"></option>
+              </datalist>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div class="field">
+              <label for="start_date">Start Date <span class="req">*</span></label>
+              <input type="date" id="start_date" name="start_date" required />
+            </div>
+            <div class="field">
+              <label for="end_date">End Date <span class="req">*</span></label>
+              <input type="date" id="end_date" name="end_date" required />
+            </div>
+            <div class="field">
+              <label for="stipend">Stipend <span class="req">*</span></label>
+              <input type="text" id="stipend" name="stipend" list="stipendOptions" placeholder="e.g., To be confirmed" required />
+              <datalist id="stipendOptions">
+                <option value="To be confirmed"></option>
+                <option value="Unpaid"></option>
+                <option value="Performance-Based"></option>
+                <option value="₹5,000 / month"></option>
+                <option value="₹10,000 / month"></option>
+              </datalist>
+            </div>
+          </div>
+        </div>
+
+        <div id="formError" class="alert alert-error hidden" role="alert"></div>
+
+        <div class="form-actions">
+          <button type="submit" id="generateBtn" class="btn btn-primary">
+            <span class="btn-label">Generate Offer Letter</span>
+          </button>
+          <button type="button" id="clearBtn" class="btn btn-secondary">
+            Clear Form
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Right Column: Preview & Output -->
+    <section class="panel preview-panel" aria-label="PDF Preview and Download">
+      <div class="panel-header">
+        <div>
+          <h2>Offer Letter Preview</h2>
+          <p id="previewSubtitle">Generated 2-page PDFs are saved to the <code>output/</code> folder.</p>
+        </div>
+        <div id="viewToggle" class="segmented hidden" role="tablist" aria-label="Preview mode">
+          <button type="button" class="seg-btn active" data-mode="pages">Page View</button>
+          <button type="button" class="seg-btn" data-mode="pdf">PDF Viewer</button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="empty-state">
+        <div class="empty-badge">PDF READY</div>
+        <h3>No Offer Letter Generated Yet</h3>
+        <p>
+          Fill out the intern details form and click <strong>Generate Offer Letter</strong>.
+          The app replaces only intern-specific fields on Page 1 while keeping Page 2 and all TECHLURA branding intact.
+        </p>
+        <div class="template-info">
+          <span><strong>Master Template:</strong> {{ master_name }}</span>
+          <span><strong>Pages:</strong> 2 (A4 Portrait)</span>
+          <span><strong>Output Folder:</strong> <code>output/</code></span>
+        </div>
+      </div>
+
+      <!-- Result Container -->
+      <div id="resultBox" class="result-box hidden">
+        <div class="success-banner">
+          <div class="success-meta">
+            <strong id="resultFilename">TECHLURA_Offer.pdf</strong>
+            <span id="resultPath">Saved to output/</span>
+          </div>
+          <div class="result-actions">
+            <a id="downloadBtn" href="#" class="btn btn-primary btn-sm" download>
+              Download PDF
+            </a>
+            <button type="button" id="anotherBtn" class="btn btn-outline btn-sm">
+              Generate Another Offer Letter
+            </button>
+          </div>
+        </div>
+
+        <!-- Crisp 2-Page Visual Preview -->
+        <div id="pagesViewer" class="pages-viewer">
+          <div class="page-card">
+            <div class="page-label">Page 1 — Offer Details</div>
+            <img id="page1Img" alt="Generated Offer Letter Page 1" />
+          </div>
+          <div class="page-card">
+            <div class="page-label">Page 2 — Terms, Seal, Signature &amp; QR</div>
+            <img id="page2Img" alt="Generated Offer Letter Page 2" />
+          </div>
+        </div>
+
+        <!-- Native Browser PDF Embed -->
+        <div id="pdfViewer" class="pdf-viewer hidden">
+          <iframe id="pdfFrame" title="Generated Offer Letter PDF Preview"></iframe>
+        </div>
+      </div>
+
+      <!-- Recent Generated PDFs -->
+      <div class="history-section">
+        <div class="history-header">
+          <h3>Generated Offer Letters (<code>output/</code>)</h3>
+          <button type="button" id="refreshHistoryBtn" class="btn btn-ghost btn-xs">Refresh</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <div class="history-empty">No offer letters generated yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
