@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import re
+import tempfile
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -18,7 +19,28 @@ import fitz
 
 BASE_DIR = Path(__file__).resolve().parent
 MASTER_TEMPLATE_PATH = BASE_DIR / "template" / "TECHLURA_Internship_Offer_S_Yuvaraj.pdf"
-OUTPUT_DIR = BASE_DIR / "output"
+
+
+def is_serverless_env() -> bool:
+    """Return True when running inside Vercel or another read-only serverless runtime."""
+    return bool(
+        os.environ.get("VERCEL")
+        or os.environ.get("VERCEL_ENV")
+        or os.environ.get("AWS_LAMBDA_FUNCTION_NAME")
+    )
+
+
+def get_output_dir() -> Path:
+    """Return writable directory for generated PDFs (/tmp on Vercel, output/ locally)."""
+    custom_dir = os.environ.get("OFFER_OUTPUT_DIR", "").strip()
+    if custom_dir:
+        return Path(custom_dir)
+    if is_serverless_env():
+        return Path(tempfile.gettempdir()) / "techlura_offer_letters"
+    return BASE_DIR / "output"
+
+
+OUTPUT_DIR = get_output_dir()
 
 # Exact variable span strings present in the master template (Page 1)
 MASTER_VARIABLE_SPANS = {
@@ -38,10 +60,36 @@ MASTER_VARIABLE_SPANS = {
     " To be confirmed",
 }
 
-# Optional Windows TrueType fallback if input contains non-WinAnsi glyphs (e.g. '₹')
-WIN_TIMES_REGULAR = Path(r"C:\Windows\Fonts\times.ttf")
-WIN_TIMES_BOLD = Path(r"C:\Windows\Fonts\timesbd.ttf")
-WIN_ARIAL_REGULAR = Path(r"C:\Windows\Fonts\arial.ttf")
+# Optional TrueType font paths (Windows + Linux) when input contains non-WinAnsi glyphs (e.g. '₹')
+UNICODE_FONT_CANDIDATES = {
+    "tiro": (
+        "ttf_times_r",
+        [
+            Path(r"C:\Windows\Fonts\times.ttf"),
+            Path("/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf"),
+            Path("/usr/share/fonts/truetype/liberation2/LiberationSerif-Regular.ttf"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf"),
+        ],
+    ),
+    "tibo": (
+        "ttf_times_b",
+        [
+            Path(r"C:\Windows\Fonts\timesbd.ttf"),
+            Path("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"),
+            Path("/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"),
+        ],
+    ),
+    "helv": (
+        "ttf_sans_r",
+        [
+            Path(r"C:\Windows\Fonts\arial.ttf"),
+            Path("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
+            Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"),
+            Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        ],
+    ),
+}
 
 REQUIRED_FIELDS = [
     "full_name",
@@ -87,27 +135,33 @@ def _needs_unicode_font(text: str) -> bool:
         return True
 
 
-def _resolve_font(page: fitz.Page, base_font: str, text: str) -> Tuple[str, fitz.Font]:
-    """Return (fontname_for_insert, Font_object_for_measuring).
+def _resolve_font(page: fitz.Page, base_font: str, text: str) -> Tuple[str, fitz.Font, str]:
+    """Return (fontname_for_insert, Font_object_for_measuring, safe_text).
 
     Uses exact Base14 PDF fonts ('helv', 'tiro', 'tibo') by default so output
-    matches the master template typography, and registers a Windows TTF font
-    only when Unicode glyphs such as '₹' require it.
+    matches the master template typography, and registers a system TrueType font
+    when Unicode glyphs such as '₹' require it (falling back to 'Rs. ' if no
+    Unicode TrueType font is present on minimal serverless Linux images).
     """
     if _needs_unicode_font(text):
-        font_map = {
-            "tiro": ("win_times_r", WIN_TIMES_REGULAR),
-            "tibo": ("win_times_b", WIN_TIMES_BOLD),
-            "helv": ("win_arial_r", WIN_ARIAL_REGULAR),
-        }
-        reg_name, ttf_path = font_map.get(base_font, ("win_times_r", WIN_TIMES_REGULAR))
-        if ttf_path.exists():
-            page.insert_font(fontname=reg_name, fontfile=str(ttf_path))
-            return reg_name, fitz.Font(fontfile=str(ttf_path))
+        reg_name, candidates = UNICODE_FONT_CANDIDATES.get(
+            base_font, UNICODE_FONT_CANDIDATES["tiro"]
+        )
+        for ttf_path in candidates:
+            if ttf_path.exists():
+                page.insert_font(fontname=reg_name, fontfile=str(ttf_path))
+                return reg_name, fitz.Font(fontfile=str(ttf_path)), text
+
+        # Minimal Linux container fallback: normalize non-WinAnsi symbols cleanly
+        normalized = text.replace("₹", "Rs. ")
+        normalized = normalized.encode("cp1252", errors="replace").decode("cp1252")
+        builtin_map = {"helv": "helv", "tiro": "tiro", "tibo": "tibo"}
+        bname = builtin_map.get(base_font, "tiro")
+        return bname, fitz.Font(bname), normalized
 
     builtin_map = {"helv": "helv", "tiro": "tiro", "tibo": "tibo"}
     bname = builtin_map.get(base_font, "tiro")
-    return bname, fitz.Font(bname)
+    return bname, fitz.Font(bname), text
 
 
 def _measure_width(font_obj: fitz.Font, text: str, fontsize: float) -> float:
@@ -179,7 +233,7 @@ def _insert_single_line_fit(
     min_size: float = 8.0,
 ) -> None:
     """Insert single-line text, shrinking font size smoothly if it exceeds max_width."""
-    fontname, font_obj = _resolve_font(page, base_font, text)
+    fontname, font_obj, text = _resolve_font(page, base_font, text)
     size = base_size
     while size > min_size and _measure_width(font_obj, text, size) > max_width:
         size = round(size - 0.4, 2)
@@ -201,7 +255,7 @@ def _insert_detail_row_value(
     max_width: float,
 ) -> None:
     """Insert an Internship Details row value without overlapping adjacent rows."""
-    fontname, font_obj = _resolve_font(page, "tiro", text)
+    fontname, font_obj, text = _resolve_font(page, "tiro", text)
     size = 10.5
     if _measure_width(font_obj, text, size) <= max_width:
         page.insert_text(fitz.Point(x, y), text, fontname=fontname, fontsize=size, color=(0, 0, 0))
@@ -249,10 +303,10 @@ def _layout_recipient_block(page: fitz.Page, data: Dict[str, str]) -> None:
     resolved = []
     all_fit_single_line = True
     for text, base_font, base_size, master_y, gap_after in items:
-        fontname, font_obj = _resolve_font(page, base_font, text)
-        if _measure_width(font_obj, text, base_size) > max_width:
+        fontname, font_obj, safe_text = _resolve_font(page, base_font, text)
+        if _measure_width(font_obj, safe_text, base_size) > max_width:
             all_fit_single_line = False
-        resolved.append((text, fontname, font_obj, base_size, master_y, gap_after))
+        resolved.append((safe_text, fontname, font_obj, base_size, master_y, gap_after))
 
     # Fast path: identical baseline positions to the master PDF
     if all_fit_single_line:
@@ -337,7 +391,7 @@ def generate_offer_letter(raw_data: Dict[str, str], output_dir: Path | None = No
     if missing:
         raise ValueError(f"Missing required fields: {', '.join(missing)}")
 
-    target_dir = Path(output_dir) if output_dir else OUTPUT_DIR
+    target_dir = Path(output_dir) if output_dir else get_output_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
 
     safe_id = sanitize_filename_part(data["offer_id"], "TL-INT")

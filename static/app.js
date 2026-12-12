@@ -22,6 +22,25 @@
   const historyList = document.getElementById("historyList");
 
   const todayIso = document.getElementById("issue_date").value;
+  let activeBlobUrl = null;
+
+  function base64ToPdfBlobUrl(b64) {
+    const binary = atob(b64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: "application/pdf" });
+    return URL.createObjectURL(blob);
+  }
+
+  function revokeActiveBlob() {
+    if (activeBlobUrl) {
+      URL.revokeObjectURL(activeBlobUrl);
+      activeBlobUrl = null;
+    }
+  }
 
   function showError(msg) {
     formError.textContent = msg;
@@ -59,14 +78,23 @@
     resultBox.classList.remove("hidden");
     viewToggle.classList.remove("hidden");
 
+    revokeActiveBlob();
+    let pdfUrl = item.preview_url + cacheBust;
+    let dlUrl = item.download_url;
+    if (item.pdf_base64) {
+      activeBlobUrl = base64ToPdfBlobUrl(item.pdf_base64);
+      pdfUrl = activeBlobUrl;
+      dlUrl = activeBlobUrl;
+    }
+
     resultFilename.textContent = item.filename;
-    resultPath.textContent = `Saved to output/${item.filename}`;
-    downloadBtn.href = item.download_url;
+    resultPath.textContent = `Saved to ${item.output_path || `output/${item.filename}`}`;
+    downloadBtn.href = dlUrl;
     downloadBtn.setAttribute("download", item.filename);
 
-    page1Img.src = item.page1_image_url + cacheBust;
-    page2Img.src = item.page2_image_url + cacheBust;
-    pdfFrame.src = item.preview_url + cacheBust + "#toolbar=1&navpanes=0";
+    page1Img.src = item.page1_image_data || (item.page1_image_url + cacheBust);
+    page2Img.src = item.page2_image_data || (item.page2_image_url + cacheBust);
+    pdfFrame.src = pdfUrl + "#toolbar=1&navpanes=0";
   }
 
   function resetFormFields(keepDefaultMode = true) {
@@ -85,6 +113,7 @@
 
   anotherBtn.addEventListener("click", () => {
     resetFormFields(true);
+    revokeActiveBlob();
     resultBox.classList.add("hidden");
     viewToggle.classList.add("hidden");
     emptyState.classList.remove("hidden");

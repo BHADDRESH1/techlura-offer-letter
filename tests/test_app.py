@@ -1,14 +1,25 @@
+import base64
 import hashlib
+import json
 import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import fitz
+from flask import Flask
 
 from app import app
-from pdf_generator import MASTER_TEMPLATE_PATH, OUTPUT_DIR, REQUIRED_FIELDS, generate_offer_letter
+from pdf_generator import (
+    BASE_DIR,
+    MASTER_TEMPLATE_PATH,
+    OUTPUT_DIR,
+    REQUIRED_FIELDS,
+    generate_offer_letter,
+    get_output_dir,
+)
 
 
 def _sha256(path: Path) -> str:
@@ -182,12 +193,74 @@ class TestTechluraOfferGenerator(unittest.TestCase):
             self.assertEqual(hist.status_code, 200)
             self.assertTrue(any(item["filename"] == data["filename"] for item in hist.get_json()["items"]))
 
+            # Inline base64 assets for stateless serverless preview & download
+            self.assertIn("pdf_base64", data)
+            pdf_bytes = base64.b64decode(data["pdf_base64"])
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+            self.assertTrue(data["page1_image_data"].startswith("data:image/png;base64,"))
+            self.assertTrue(data["page2_image_data"].startswith("data:image/png;base64,"))
+
+            # Static assets and health endpoint
+            css_resp = client.get("/static/style.css")
+            self.assertEqual(css_resp.status_code, 200)
+            css_resp.close()
+
+            js_resp = client.get("/static/app.js")
+            self.assertEqual(js_resp.status_code, 200)
+            js_resp.close()
+
+            health = client.get("/api/health")
+            self.assertEqual(health.status_code, 200)
+            self.assertTrue(health.get_json()["ok"])
+
             # Security: traversal returns 404
             trav = client.get("/preview/..%2Fapp.py")
             self.assertEqual(trav.status_code, 404)
         finally:
             if gen_file.exists():
                 gen_file.unlink()
+
+    def test_vercel_serverless_mode_uses_temp_dir_and_config_valid(self):
+        self.assertIsInstance(app, Flask)
+
+        vercel_cfg = BASE_DIR / "vercel.json"
+        self.assertTrue(vercel_cfg.exists())
+        cfg = json.loads(vercel_cfg.read_text(encoding="utf-8"))
+        inc = cfg["functions"]["app.py"]["includeFiles"]
+        for folder in ("templates/**", "static/**", "template/**"):
+            self.assertIn(folder, inc)
+
+        with mock.patch.dict(os.environ, {"VERCEL": "1"}):
+            tmp_out = get_output_dir()
+            self.assertNotEqual(tmp_out.resolve(), (BASE_DIR / "output").resolve())
+            self.assertIn("techlura_offer_letters", str(tmp_out))
+
+            client = app.test_client()
+            resp = client.get("/")
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("Temporary Serverless Storage", resp.get_data(as_text=True))
+
+            ok = client.post("/api/generate", json=self._sample_payload())
+            self.assertEqual(ok.status_code, 200)
+            data = ok.get_json()
+            self.assertTrue(data["ok"])
+            self.assertTrue(data["output_path"].startswith("/tmp/"))
+
+            gen_file = tmp_out / data["filename"]
+            self.assertTrue(gen_file.exists())
+            self.assertFalse((BASE_DIR / "output" / data["filename"]).exists())
+
+            try:
+                prev = client.get(data["preview_url"])
+                self.assertEqual(prev.status_code, 200)
+                prev.close()
+
+                dl = client.get(data["download_url"])
+                self.assertEqual(dl.status_code, 200)
+                dl.close()
+            finally:
+                if gen_file.exists():
+                    gen_file.unlink()
 
 
 if __name__ == "__main__":

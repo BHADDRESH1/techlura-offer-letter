@@ -189,7 +189,7 @@
       <div class="panel-header">
         <div>
           <h2>Offer Letter Preview</h2>
-          <p id="previewSubtitle">Generated 2-page PDFs are saved to the <code>output/</code> folder.</p>
+          <p id="previewSubtitle">Generated 2-page PDFs are stored in <code>{{ storage_label }}</code>.</p>
         </div>
         <div id="viewToggle" class="segmented hidden" role="tablist" aria-label="Preview mode">
           <button type="button" class="seg-btn active" data-mode="pages">Page View</button>
@@ -208,7 +208,7 @@
         <div class="template-info">
           <span><strong>Master Template:</strong> {{ master_name }}</span>
           <span><strong>Pages:</strong> 2 (A4 Portrait)</span>
-          <span><strong>Output Folder:</strong> <code>output/</code></span>
+          <span><strong>Storage:</strong> <code>{{ storage_label }}</code></span>
         </div>
       </div>
 
@@ -250,7 +250,7 @@
       <!-- Recent Generated PDFs -->
       <div class="history-section">
         <div class="history-header">
-          <h3>Generated Offer Letters (<code>output/</code>)</h3>
+          <h3>Generated Offer Letters (<code>{{ storage_label }}</code>)</h3>
           <button type="button" id="refreshHistoryBtn" class="btn btn-ghost btn-xs">Refresh</button>
         </div>
         <div id="historyList" class="history-list">
